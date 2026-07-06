@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafio das Fases • Multiplayer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700;800;900&display=swap');
+        
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .font-display {
+            font-family: 'Poppins', system-ui, sans-serif;
+            font-weight: 900;
+        }
+
+        .game-container {
+            background: linear-gradient(135deg, #1e2937 0%, #0f172a 100%);
+            min-height: 100vh;
+            position: relative;
+        }
+
+        /* Partículas de fundo */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: rgba(99, 102, 241, 0.3);
+            border-radius: 50%;
+            animation: floatUp linear infinite;
+        }
+        
+        @keyframes floatUp {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+        }
+
+        .screen {
+            animation: fadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            position: relative;
+            z-index: 1;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(30px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 30px rgba(99, 102, 241, 0.15); }
+            50% { box-shadow: 0 0 60px rgba(99, 102, 241, 0.35); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .question-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .answer-btn {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+        }
+        
+        .answer-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .answer-btn:hover::before {
+            opacity: 1;
+        }
+        
+        .answer-btn:hover {
+            transform: translateY(-3px) scale(1.02);
+            border-color: #6366f1;
+            box-shadow: 0 8px 30px rgba(99, 102, 241, 0.15);
+        }
+        
+        .answer-btn:active {
+            transform: scale(0.96);
+        }
+
+        .answer-btn.correct {
+            background: linear-gradient(135deg, #065f46, #047857) !important;
+            color: white !important;
+            border-color: #10b981 !important;
+            animation: correctPulse 0.6s ease;
+            box-shadow: 0 0 40px rgba(16, 185, 129, 0.3);
+        }
+        
+        .answer-btn.wrong {
+            background: linear-gradient(135deg, #7f1d1d, #991b1b) !important;
+            color: white !important;
+            border-color: #ef4444 !important;
+            animation: wrongShake 0.6s ease;
+            box-shadow: 0 0 40px rgba(239, 68, 68, 0.3);
+        }
+        
+        .answer-btn.reveal-correct {
+            background: linear-gradient(135deg, #065f46, #047857) !important;
+            color: white !important;
+            border-color: #10b981 !important;
+        }
+
+        .answer-btn.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        @keyframes correctPulse {
+            0%, 100% { transform: scale(1); }
+            30% { transform: scale(1.05); }
+            60% { transform: scale(0.98); }
+        }
+
+        @keyframes wrongShake {
+            0%, 100% { transform: translateX(0); }
+            15% { transform: translateX(-12px) rotate(-1deg); }
+            30% { transform: translateX(10px) rotate(1deg); }
+            45% { transform: translateX(-6px); }
+            60% { transform: translateX(6px); }
+            80% { transform: translateX(-3px); }
+        }
+
+        .timer-bar {
+            transition: width 0.3s linear;
+            background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899);
+            background-size: 300% 100%;
+            animation: shimmer 3s ease infinite;
+            position: relative;
+        }
+
+        .timer-bar::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            animation: shimmerSlide 1.5s ease infinite;
+        }
+
+        @keyframes shimmer {
+            0%, 100% { background-position: 0% 0%; }
+            50% { background-position: 100% 0%; }
+        }
+
+        @keyframes shimmerSlide {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .level-badge {
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            -webkit-background: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+        }
+
+        .nav-active {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: white;
+            box-shadow: 0 0 30px rgba(99, 102, 241, 0.3);
+        }
+
+        .modal {
+            animation: modalPop 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.9) translateY(30px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .game-header {
+            background: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(51, 65, 85, 0.4);
+        }
+
+        .score-display {
+            font-variant-numeric: tabular-nums;
+        }
+
+        .question-text {
+            font-size: 1.4rem;
+            line-height: 1.7;
+        }
+
+        .stat-card {
+            transition: all 0.3s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .leaderboard-row {
+            transition: all 0.15s ease;
+        }
+        
+        .leaderboard-row:hover {
+            background: rgba(30, 41, 59, 0.6);
+        }
+
+        .f1-hint {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: rgba(15, 23, 42, 0.9);
+            color: #64748b;
+            font-size: 0.7rem;
+            padding: 6px 18px;
+            border-radius: 9999px;
+            border: 1px solid #334155;
+            backdrop-filter: blur(12px);
+            z-index: 50;
+            transition: all 0.3s ease;
+        }
+
+        .f1-hint:hover {
+            color: #e2e8f0;
+            border-color: #6366f1;
+            transform: scale(1.05);
+        }
+
+        .streak-counter {
+            background: linear-gradient(135deg, #f59e0b, #f97316);
+            -webkit-background: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .bg-grid-pattern {
+            background-image: 
+                linear-gradient(rgba(51, 65, 85, 0.08) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(51, 65, 85, 0.08) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .glass-effect {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.3);
+        }
+
+        .combo-display {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .combo-display.active {
+            animation: comboPop 0.5s ease;
+        }
+
+        @keyframes comboPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); color: #f59e0b; }
+            100% { transform: scale(1); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e2937;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6366f1;
+        }
+
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 380px;
+        }
+
+        .toast {
+            padding: 16px 22px;
+            border-radius: 16px;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.3);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            animation: slideInRight 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .toast.exit {
+            animation: slideOutRight 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(60px) scale(0.9); }
+            to { opacity: 1; transform: translateX(0) scale(1); }
+        }
+
+        @keyframes slideOutRight {
+            from { opacity: 1; transform: translateX(0) scale(1); }
+            to { opacity: 0; transform: translateX(60px) scale(0.9); }
+        }
+
+        .toast-success { border-left: 4px solid #10b981; }
+        .toast-error { border-left: 4px solid #ef4444; }
+        .toast-info { border-left: 4px solid #6366f1; }
+        .toast-warning { border-left: 4px solid #f59e0b; }
+
+        .question-number-badge {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+        }
+
+        .level-complete {
+            animation: levelComplete 0.6s ease;
+        }
+
+        @keyframes levelComplete {
+            0% { transform: scale(0.8); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .shuffle-indicator {
+            display: inline-block;
+            animation: spin 1s ease;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Efeito de brilho nos botões do menu */
+        .menu-btn {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .menu-btn .shine {
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+            animation: shine 3s ease-in-out infinite;
+        }
+
+        @keyframes shine {
+            0%, 100% { left: -100%; }
+            50% { left: 100%; }
+        }
+
+        /* Efeito de confete no final */
+        .confetti-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+            overflow: hidden;
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            top: -10px;
+            animation: confettiFall linear infinite;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(720deg) scale(0.5); opacity: 0; }
+        }
+
+        .menu-icon-wrapper {
+            transition: all 0.3s ease;
+        }
+
+        .menu-icon-wrapper:hover {
+            transform: scale(1.1) rotate(-5deg);
+        }
+
+        /* Badge de nível animado */
+        .level-pulse {
+            animation: levelPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes levelPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        /* Input focus glow */
+        .input-glow:focus {
+            box-shadow: 0 0 30px rgba(99, 102, 241, 0.15);
+        }
+
+        /* Responsividade extra */
+        @media (max-width: 640px) {
+            .question-text {
+                font-size: 1.1rem;
+            }
+            .answer-btn {
+                padding: 12px 16px;
+            }
+            .answer-btn .flex-1 {
+                font-size: 0.95rem;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 bg-grid-pattern">
+
+    <!-- Partículas de fundo -->
+    <div class="particles" id="particles"></div>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <div class="f1-hint">
+        <i class="fa-regular fa-keyboard mr-1.5"></i> F1 — Ajuda
+    </div>
+
+    <div class="max-w-5xl mx-auto relative z-10">
+        <!-- MENU PRINCIPAL -->
+        <div id="menu-screen" class="screen min-h-screen flex flex-col items-center justify-center p-6">
+            <div class="text-center mb-12">
+                <div class="flex items-center justify-center gap-x-4 mb-6">
+                    <div class="w-24 h-24 bg-gradient-to-br from-indigo-600 to-violet-600 rounded-2xl flex items-center justify-center shadow-2xl shadow-indigo-500/40 animate-pulse-glow menu-icon-wrapper">
+                        <i class="fa-solid fa-tachometer-alt text-white text-5xl"></i>
+                    </div>
+                    <div class="text-left">
+                        <h1 class="font-display text-5xl md:text-6xl font-bold tracking-tighter leading-none">DESAFIO</h1>
+                        <h1 class="font-display text-5xl md:text-6xl font-bold tracking-tighter bg-gradient-to-r from-indigo-400 via-violet-400 to-pink-400 bg-clip-text text-transparent leading-none">DAS FASES</h1>
+                    </div>
+                </div>
+                <p class="text-lg text-slate-400 max-w-md mx-auto">🎯 Jogo multiplayer local • Níveis progressivos • Ranking competitivo</p>
+                <p class="text-sm text-slate-500 mt-2">📚 <span id="total-questions-display">0</span> perguntas únicas • Ordem aleatória a cada partida</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-md">
+                <button onclick="startLogin('single')"
+                        class="menu-btn group flex items-center justify-center gap-x-3 bg-slate-900/80 hover:bg-slate-800 border border-slate-700 hover:border-emerald-500 transition-all duration-300 px-8 py-5 rounded-3xl text-left hover:shadow-2xl hover:shadow-emerald-500/20">
+                    <div class="shine"></div>
+                    <div class="w-14 h-14 bg-emerald-500/10 text-emerald-400 rounded-2xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-user text-2xl"></i>
+                    </div>
+                    <div>
+                        <div class="font-semibold text-lg">Modo Solo</div>
+                        <div class="text-sm text-slate-400">Jogue sozinho e bata seu recorde</div>
+                    </div>
+                </button>
+
+                <button onclick="startLogin('multi')"
+                        class="menu-btn group flex items-center justify-center gap-x-3 bg-slate-900/80 hover:bg-slate-800 border border-slate-700 hover:border-violet-500 transition-all duration-300 px-8 py-5 rounded-3xl text-left hover:shadow-2xl hover:shadow-violet-500/20">
+                    <div class="shine"></div>
+                    <div class="w-14 h-14 bg-violet-500/10 text-violet-400 rounded-2xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-users text-2xl"></i>
+                    </div>
+                    <div>
+                        <div class="font-semibold text-lg">Multiplayer Local</div>
+                        <div class="text-sm text-slate-400">Dois jogadores no mesmo dispositivo</div>
+                    </div>
+                </button>
+
+                <button onclick="showLeaderboard()"
+                        class="menu-btn group flex items-center justify-center gap-x-3 bg-slate-900/80 hover:bg-slate-800 border border-slate-700 hover:border-amber-500 transition-all duration-300 px-8 py-5 rounded-3xl text-left md:col-span-2 hover:shadow-2xl hover:shadow-amber-500/20">
+                    <div class="shine"></div>
+                    <div class="w-14 h-14 bg-amber-500/10 text-amber-400 rounded-2xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-trophy text-2xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <div class="font-semibold text-lg">Ranking Global</div>
+                        <div class="text-sm text-slate-400">Melhores pontuações de todos os jogadores</div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-slate-500 group-hover:text-amber-400 transition-colors"></i>
+                </button>
+            </div>
+
+            <div class="mt-8 flex flex-wrap gap-x-6 gap-y-3 justify-center">
+                <button onclick="showTutorial()" 
+                        class="flex items-center gap-x-2 px-6 py-2.5 text-sm font-medium text-slate-400 hover:text-white transition-colors">
+                    <i class="fa-regular fa-circle-question mr-1.5"></i>
+                    Como jogar
+                </button>
+                <button onclick="showHelpModal()" 
+                        class="flex items-center gap-x-2 px-5 py-2.5 text-sm font-medium bg-slate-800/50 hover:bg-slate-700 border border-slate-700 rounded-2xl transition-colors">
+                    <i class="fa-regular fa-keyboard mr-1.5"></i>
+                    <span>Atalhos (F1)</span>
+                </button>
+                <button onclick="resetAllData()" 
+                        class="flex items-center gap-x-2 px-5 py-2.5 text-sm font-medium text-red-400/60 hover:text-red-400 transition-colors">
+                    <i class="fa-regular fa-trash-can mr-1.5"></i>
+                    <span>Resetar dados</span>
+                </button>
+            </div>
+            
+            <div class="mt-10 text-center">
+                <div class="inline-flex items-center gap-x-3 text-xs text-slate-500 bg-slate-900/50 px-4 py-2 rounded-full border border-slate-800">
+                    <div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+                    <span>100% offline • Dados salvos localmente</span>
+                    <div class="w-px h-4 bg-slate-700"></div>
+                    <span id="total-players-display">0 jogadores ativos</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA DE LOGIN -->
+        <div id="login-screen" class="screen hidden min-h-screen flex items-center justify-center p-6">
+            <div class="w-full max-w-md">
+                <div class="flex justify-between items-center mb-6">
+                    <button onclick="showMenu()" class="flex items-center gap-x-2 text-slate-400 hover:text-white transition-colors">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        <span>Voltar</span>
+                    </button>
+                    <div id="login-mode-badge" class="px-4 py-1.5 text-xs font-semibold rounded-full"></div>
+                </div>
+
+                <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700 rounded-3xl p-8 shadow-2xl">
+                    <h2 class="font-display text-3xl font-bold mb-2" id="login-title">Entrar no jogo</h2>
+                    <p class="text-slate-400 mb-8" id="login-subtitle">Digite seu nome para começar</p>
+
+                    <div id="single-login-form">
+                        <div class="mb-5">
+                            <label class="block text-sm font-medium text-slate-300 mb-2">Seu nome</label>
+                            <div class="relative">
+                                <i class="fa-regular fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                                <input id="player1-name" type="text" value="Jogador" maxlength="20"
+                                       class="input-glow w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all px-12 py-3.5 rounded-2xl text-lg outline-none">
+                            </div>
+                            <div class="text-xs text-slate-500 mt-1.5">Máximo 20 caracteres</div>
+                        </div>
+                    </div>
+
+                    <div id="multi-login-form" class="hidden">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-300 mb-2">Jogador 1</label>
+                                <div class="relative">
+                                    <i class="fa-regular fa-user absolute left-3 top-1/2 -translate-y-1/2 text-emerald-400"></i>
+                                    <input id="player1-multi-name" type="text" value="Jogador 1" maxlength="20"
+                                           class="input-glow w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all pl-10 pr-4 py-3.5 rounded-2xl text-lg outline-none">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-300 mb-2">Jogador 2</label>
+                                <div class="relative">
+                                    <i class="fa-regular fa-user absolute left-3 top-1/2 -translate-y-1/2 text-violet-400"></i>
+                                    <input id="player2-multi-name" type="text" value="Jogador 2" maxlength="20"
+                                           class="input-glow w-full bg-slate-950 border border-slate-700 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 transition-all pl-10 pr-4 py-3.5 rounded-2xl text-lg outline-none">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="startGameFromLogin()"
+                            class="mt-6 w-full bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 active:scale-[0.98] transition-all font-semibold py-4 rounded-2xl text-lg flex items-center justify-center gap-x-3 shadow-lg shadow-indigo-500/30">
+                        <span id="start-btn-text">Começar Aventura</span>
+                        <i class="fa-solid fa-play text-sm"></i>
+                    </button>
+                    
+                    <p class="text-center text-xs text-slate-500 mt-4">💾 Seus dados ficam salvos apenas neste navegador</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA DE TUTORIAL -->
+        <div id="tutorial-screen" class="screen hidden min-h-screen p-6">
+            <div class="max-w-3xl mx-auto">
+                <div class="flex items-center justify-between mb-8">
+                    <h2 class="font-display text-4xl font-bold flex items-center gap-x-3">
+                        <i class="fa-regular fa-circle-question text-indigo-400"></i>
+                        <span>Como jogar</span>
+                    </h2>
+                    <button onclick="showMenu()" class="px-5 py-2.5 text-sm bg-slate-800 hover:bg-slate-700 rounded-2xl flex items-center gap-x-2 transition-colors">
+                        <i class="fa-solid fa-times"></i>
+                        <span>Fechar</span>
+                    </button>
+                </div>
+
+                <div class="grid gap-4">
+                    <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700 rounded-3xl p-7 hover:border-indigo-500/30 transition-all hover:shadow-lg hover:shadow-indigo-500/10">
+                        <div class="flex gap-5">
+                            <div class="w-10 h-10 flex-shrink-0 bg-indigo-500/10 text-indigo-400 rounded-2xl flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-bullseye"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-xl mb-2">🎯 Objetivo do jogo</h3>
+                                <p class="text-slate-300 leading-relaxed">Responda corretamente o maior número de perguntas possível. Cada fase tem um objetivo mínimo de acertos para você avançar. Acumule pontos e suba no ranking!</p>
+                                <p class="text-xs text-slate-500 mt-2">🔄 As perguntas são <span class="text-indigo-400 font-semibold">embaralhadas</span> a cada partida, então cada jogo é único!</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700 rounded-3xl p-7 hover:border-emerald-500/30 transition-all hover:shadow-lg hover:shadow-emerald-500/10">
+                        <div class="flex gap-5">
+                            <div class="w-10 h-10 flex-shrink-0 bg-emerald-500/10 text-emerald-400 rounded-2xl flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-layer-group"></i>
+                            </div>
+                            <div class="flex-1">
+                                <h3 class="font-semibold text-xl mb-3">📊 As 3 Fases</h3>
+                                <div class="space-y-3 text-sm">
+                                    <div class="flex items-start gap-3 bg-slate-800/50 p-3 rounded-xl">
+                                        <div class="font-mono text-emerald-400 font-bold w-6">01</div>
+                                        <div><span class="font-semibold text-emerald-300">Fácil</span> — Matemática, conhecimentos gerais e cultura pop. <span class="text-emerald-400/80">Mínimo: 5 acertos de 7</span></div>
+                                    </div>
+                                    <div class="flex items-start gap-3 bg-slate-800/50 p-3 rounded-xl">
+                                        <div class="font-mono text-yellow-400 font-bold w-6">02</div>
+                                        <div><span class="font-semibold text-yellow-300">Média</span> — Português, Geografia, Ciências e História. <span class="text-yellow-400/80">Mínimo: 5 acertos de 7</span></div>
+                                    </div>
+                                    <div class="flex items-start gap-3 bg-slate-800/50 p-3 rounded-xl">
+                                        <div class="font-mono text-rose-400 font-bold w-6">03</div>
+                                        <div><span class="font-semibold text-rose-300">Difícil</span> — Desafios avançados de várias áreas. <span class="text-rose-400/80">Mínimo: 4 acertos de 7</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700 rounded-3xl p-7 hover:border-violet-500/30 transition-all hover:shadow-lg hover:shadow-violet-500/10">
+                        <div class="flex gap-5">
+                            <div class="w-10 h-10 flex-shrink-0 bg-violet-500/10 text-violet-400 rounded-2xl flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-keyboard"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-xl mb-3">⌨️ Controles</h3>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                                    <div class="flex items-center gap-x-3 bg-slate-800/50 px-3 py-2 rounded-xl"><span class="font-mono bg-slate-700 px-2 py-0.5 rounded text-xs">1</span> <span>Resposta A</span></div>
+                                    <div class="flex items-center gap-x-3 bg-slate-800/50 px-3 py-2 rounded-xl"><span class="font-mono bg-slate-700 px-2 py-0.5 rounded text-xs">2</span> <span>Resposta B</span></div>
+                                    <div class="flex items-center gap-x-3 bg-slate-800/50 px-3 py-2 rounded-xl"><span class="font-mono bg-slate-700 px-2 py-0.5 rounded text-xs">3</span> <span>Resposta C</span></div>
+                                    <div class="flex items-center gap-x-3 bg-slate-800/50 px-3 py-2 rounded-xl"><span class="font-mono bg-slate-700 px-2 py-0.5 rounded text-xs">4</span> <span>Resposta D</span></div>
+                                    <div class="flex items-center gap-x-3 bg-slate-800/50 px-3 py-2 rounded-xl col-span-2"><span class="font-mono bg-slate-700 px-2 py-0.5 rounded text-xs">F1</span> <span>Abre esta ajuda a qualquer momento</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700 rounded-3xl p-7 hover:border-amber-500/30 transition-all hover:shadow-lg hover:shadow-amber-500/10">
+                        <div class="flex gap-5">
+                            <div class="w-10 h-10 flex-shrink-0 bg-amber-500/10 text-amber-400 rounded-2xl flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-users"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-xl mb-2">👥 Multiplayer Local</h3>
+                                <p class="text-slate-300 leading-relaxed">Dois jogadores alternam as respostas. Cada um tem sua própria pontuação e streak. No final, vence quem tiver mais pontos! Perfeito para jogar com amigos no mesmo computador.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-8 text-center">
+                    <button onclick="showMenu()" 
+                            class="px-8 py-3.5 bg-white text-slate-950 hover:bg-slate-100 transition-all font-semibold rounded-2xl inline-flex items-center gap-x-2 shadow-lg">
+                        <i class="fa-solid fa-home"></i>
+                        <span>Voltar ao menu</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA DO JOGO -->
+        <div id="game-screen" class="screen hidden min-h-screen flex flex-col">
+            <div class="game-header px-6 py-3 sticky top-0 z-50">
+                <div class="max-w-5xl mx-auto flex items-center justify-between flex-wrap gap-2">
+                    <div class="flex items-center gap-x-4">
+                        <div class="flex items-center gap-x-2">
+                            <div class="w-8 h-8 bg-gradient-to-br from-indigo-600 to-violet-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                                <i class="fa-solid fa-tachometer-alt text-white text-sm"></i>
+                            </div>
+                            <span class="font-display font-bold text-sm tracking-tighter hidden sm:inline">DESAFIO DAS FASES</span>
+                        </div>
+                        
+                        <div class="flex items-center gap-x-2 pl-3 border-l border-slate-700">
+                            <div id="level-indicator" 
+                                 class="px-3 py-1 bg-slate-800 border border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-x-2 level-pulse">
+                                <span id="current-level-text">FASE 1/3</span>
+                            </div>
+                            <div id="question-progress" class="text-xs text-slate-400 font-medium">
+                                <span id="q-index">1</span>/<span id="q-total">7</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-x-3">
+                        <div class="text-right">
+                            <div class="text-[10px] text-slate-400 tracking-widest uppercase">Tempo</div>
+                            <div id="timer-text" class="font-mono text-2xl font-bold text-white tabular-nums leading-none">20</div>
+                        </div>
+                        <div class="w-20 h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                            <div id="timer-bar" class="timer-bar h-full w-full rounded-full"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex-1 max-w-5xl mx-auto w-full px-6 pt-6 pb-4 flex flex-col">
+                
+                <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+                    <div id="turn-indicator" class="hidden">
+                        <div class="inline-flex items-center gap-x-2 bg-slate-900/80 border border-slate-700 px-4 py-2 rounded-2xl">
+                            <div id="turn-player-badge" class="px-3 py-0.5 rounded-xl text-sm font-bold flex items-center gap-x-2"></div>
+                            <span class="text-slate-400 text-sm">é a sua vez!</span>
+                        </div>
+                    </div>
+                    
+                    <div id="streak-display" class="hidden text-sm font-semibold flex items-center gap-x-2">
+                        <i class="fa-solid fa-fire text-orange-500"></i>
+                        <span id="streak-count" class="streak-counter text-lg">0</span>
+                        <span class="text-slate-400 text-xs">de sequência</span>
+                    </div>
+
+                    <div class="text-xs text-slate-500 flex items-center gap-x-1.5">
+                        <i class="fa-solid fa-shuffle text-indigo-400"></i>
+                        <span>Embaralhado</span>
+                    </div>
+                </div>
+
+                <div id="scores-multi" class="hidden mb-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-4 flex items-center justify-between hover:border-emerald-500/30 transition-all hover:shadow-lg hover:shadow-emerald-500/10">
+                            <div>
+                                <div class="text-[10px] text-emerald-400 font-bold tracking-wider uppercase">Jogador 1</div>
+                                <div id="p1-name-display" class="font-semibold text-lg leading-tight"></div>
+                            </div>
+                            <div id="p1-score-display" class="score-display text-3xl font-bold text-emerald-400 tabular-nums">0</div>
+                        </div>
+                        <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-4 flex items-center justify-between hover:border-violet-500/30 transition-all hover:shadow-lg hover:shadow-violet-500/10">
+                            <div>
+                                <div class="text-[10px] text-violet-400 font-bold tracking-wider uppercase">Jogador 2</div>
+                                <div id="p2-name-display" class="font-semibold text-lg leading-tight"></div>
+                            </div>
+                            <div id="p2-score-display" class="score-display text-3xl font-bold text-violet-400 tabular-nums">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="scores-single" class="mb-4">
+                    <div class="flex items-center justify-between bg-slate-900/80 border border-slate-700 rounded-2xl px-6 py-3.5">
+                        <div>
+                            <div class="text-[10px] text-emerald-400 font-bold tracking-wider uppercase">Pontuação</div>
+                            <div id="single-name-display" class="font-semibold text-xl"></div>
+                        </div>
+                        <div id="single-score-display" class="score-display text-4xl font-bold text-emerald-400 tabular-nums">0</div>
+                    </div>
+                </div>
+
+                <div class="flex-1 flex flex-col">
+                    <div class="mb-4">
+                        <div class="flex items-center gap-x-3 mb-2 flex-wrap">
+                            <span class="px-3 py-1 text-[10px] font-bold bg-slate-800 border border-slate-700 text-slate-400 rounded-xl uppercase tracking-wider">Pergunta</span>
+                            <span id="objective-text" class="text-xs px-3 py-1 bg-indigo-500/10 text-indigo-300 rounded-xl font-medium hidden"></span>
+                        </div>
+                        <h2 id="question-text" class="question-text font-semibold text-2xl md:text-3xl leading-snug text-white"></h2>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="answers-container">
+                    </div>
+                </div>
+
+                <div class="mt-auto pt-4 flex items-center justify-between text-xs flex-wrap gap-2">
+                    <div class="flex items-center gap-x-2 text-slate-400">
+                        <i class="fa-regular fa-circle-info"></i>
+                        <span>Clique ou use <span class="font-mono bg-slate-800 px-1.5 py-0.5 rounded">1</span> <span class="font-mono bg-slate-800 px-1.5 py-0.5 rounded">2</span> <span class="font-mono bg-slate-800 px-1.5 py-0.5 rounded">3</span> <span class="font-mono bg-slate-800 px-1.5 py-0.5 rounded">4</span></span>
+                    </div>
+                    
+                    <div class="flex items-center gap-x-3">
+                        <button onclick="showHelpModal()" 
+                                class="flex items-center gap-x-1.5 px-3 py-1.5 hover:bg-slate-800 transition-colors rounded-xl border border-slate-700">
+                            <i class="fa-regular fa-circle-question"></i>
+                            <span class="hidden sm:inline">Ajuda (F1)</span>
+                        </button>
+                        <button onclick="quitGame()" 
+                                class="flex items-center gap-x-1.5 px-3 py-1.5 text-red-400/70 hover:text-red-400 hover:bg-red-950/30 transition-colors rounded-xl border border-red-900/30">
+                            <i class="fa-solid fa-sign-out-alt"></i>
+                            <span>Sair</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA DE RESULTADO DA FASE -->
+        <div id="level-result-screen" class="screen hidden min-h-screen flex items-center justify-center p-6">
+            <div class="max-w-md w-full">
+                <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700 rounded-3xl p-8 text-center shadow-2xl">
+                    <div id="level-result-icon" class="mx-auto w-20 h-20 flex items-center justify-center mb-5"></div>
+                    
+                    <h2 id="level-result-title" class="font-display text-4xl font-bold mb-2"></h2>
+                    <p id="level-result-subtitle" class="text-slate-400 mb-6"></p>
+                    
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 mb-6">
+                        <div class="flex justify-between text-sm mb-3 px-1">
+                            <span class="text-slate-400">Acertos</span>
+                            <span id="level-correct" class="font-mono font-bold text-2xl text-emerald-400"></span>
+                        </div>
+                        <div class="h-3 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="level-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all duration-1000 rounded-full" style="width: 0%"></div>
+                        </div>
+                        <div class="flex justify-between text-xs mt-2 px-1 text-slate-500">
+                            <span id="level-correct-text"></span>
+                            <span id="level-objective-text"></span>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3">
+                        <button onclick="retryLevel()" id="retry-btn"
+                                class="flex-1 py-3.5 rounded-2xl border border-slate-700 hover:bg-slate-800 transition-all font-semibold">
+                            <i class="fa-solid fa-rotate-right mr-2"></i>Tentar novamente
+                        </button>
+                        <button onclick="nextLevelOrFinish()" id="continue-btn"
+                                class="flex-1 py-3.5 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 transition-all rounded-2xl font-semibold shadow-lg shadow-indigo-500/30">
+                            <span id="continue-btn-text">Continuar</span>
+                            <i class="fa-solid fa-arrow-right ml-2"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA FINAL -->
+        <div id="final-screen" class="screen hidden min-h-screen flex items-center justify-center p-6">
+            <div class="max-w-lg w-full">
+                <div class="text-center mb-6">
+                    <div class="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-indigo-500 to-violet-500 rounded-3xl mb-4 shadow-2xl shadow-indigo-500/30">
+                        <i class="fa-solid fa-medal text-white text-4xl"></i>
+                    </div>
+                    <h2 class="font-display text-5xl font-bold tracking-tighter">Fim de jogo!</h2>
+                    <p class="text-slate-400 mt-1">Parabéns pela jornada!</p>
+                </div>
+
+                <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700 rounded-3xl p-8 mb-6 shadow-2xl">
+                    <div id="final-single" class="hidden">
+                        <div class="text-center">
+                            <div class="text-xs text-emerald-400 font-bold tracking-[3px] uppercase">Sua pontuação final</div>
+                            <div id="final-score-single" class="text-7xl font-bold tabular-nums my-1 text-white"></div>
+                            <div id="final-accuracy-single" class="text-emerald-400 font-medium"></div>
+                        </div>
+                        
+                        <div class="mt-6 pt-6 border-t border-slate-700 grid grid-cols-3 gap-4 text-center">
+                            <div class="bg-slate-800/50 p-3 rounded-xl">
+                                <div class="text-[10px] text-slate-400 uppercase tracking-wider">Fases</div>
+                                <div id="final-levels-single" class="text-2xl font-semibold"></div>
+                            </div>
+                            <div class="bg-slate-800/50 p-3 rounded-xl">
+                                <div class="text-[10px] text-slate-400 uppercase tracking-wider">Acertos</div>
+                                <div id="final-correct-single" class="text-2xl font-semibold text-emerald-400"></div>
+                            </div>
+                            <div class="bg-slate-800/50 p-3 rounded-xl">
+                                <div class="text-[10px] text-slate-400 uppercase tracking-wider">Precisão</div>
+                                <div id="final-accuracy2-single" class="text-2xl font-semibold"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="final-multi" class="hidden">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="text-center p-4 bg-slate-950 rounded-2xl border border-emerald-900/30">
+                                <div class="text-[10px] text-emerald-400 font-bold tracking-wider uppercase">Jogador 1</div>
+                                <div id="final-p1-name" class="font-semibold text-lg mt-1"></div>
+                                <div id="final-p1-score" class="text-5xl font-bold text-emerald-400 tabular-nums"></div>
+                            </div>
+                            <div class="text-center p-4 bg-slate-950 rounded-2xl border border-violet-900/30">
+                                <div class="text-[10px] text-violet-400 font-bold tracking-wider uppercase">Jogador 2</div>
+                                <div id="final-p2-name" class="font-semibold text-lg mt-1"></div>
+                                <div id="final-p2-score" class="text-5xl font-bold text-violet-400 tabular-nums"></div>
+                            </div>
+                        </div>
+                        
+                        <div id="winner-announcement" class="mt-5 text-center py-3.5 bg-gradient-to-r from-slate-800 to-slate-900 rounded-2xl text-sm font-semibold border border-slate-700"></div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button onclick="saveToLeaderboardAndShow()" 
+                            class="flex-1 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 active:scale-[0.98] transition-all py-4 rounded-2xl font-semibold flex items-center justify-center gap-x-2 shadow-lg shadow-emerald-500/30">
+                        <i class="fa-solid fa-trophy"></i>
+                        <span>Salvar no Ranking</span>
+                    </button>
+                    
+                    <button onclick="restartGame()" 
+                            class="flex-1 bg-slate-800 hover:bg-slate-700 transition-all py-4 rounded-2xl font-semibold border border-slate-700">
+                        <i class="fa-solid fa-rotate-right mr-2"></i>Jogar Novamente
+                    </button>
+                </div>
+                
+                <button onclick="showMenu()" 
+                        class="mt-4 w-full text-sm text-slate-400 hover:text-slate-200 transition-colors py-2">
+                    <i class="fa-solid fa-home mr-2"></i>Voltar ao menu principal
+                </button>
+            </div>
+        </div>
+
+        <!-- TELA DE RANKING -->
+        <div id="leaderboard-screen" class="screen hidden min-h-screen p-6">
+            <div class="max-w-3xl mx-auto">
+                <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+                    <div>
+                        <h2 class="font-display text-4xl font-bold flex items-center gap-x-3">
+                            <i class="fa-solid fa-trophy text-amber-400"></i> 
+                            <span>Ranking</span>
+                        </h2>
+                        <p class="text-slate-400">Melhores pontuações registradas</p>
+                    </div>
+                    <button onclick="showMenu()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-2xl flex items-center gap-x-2 text-sm transition-colors">
+                        <i class="fa-solid fa-home"></i>
+                        <span>Menu</span>
+                    </button>
+                </div>
+
+                <div class="bg-slate-900/90 backdrop-blur-sm border border-slate-700 rounded-3xl overflow-hidden shadow-2xl">
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="border-b border-slate-700 bg-slate-950/80">
+                                    <th class="py-3.5 px-4 text-left font-medium text-[10px] text-slate-400 uppercase tracking-wider w-12">#</th>
+                                    <th class="py-3.5 px-4 text-left font-medium text-[10px] text-slate-400 uppercase tracking-wider">Jogador</th>
+                                    <th class="py-3.5 px-4 text-center font-medium text-[10px] text-slate-400 uppercase tracking-wider hidden sm:table-cell">Modo</th>
+                                    <th class="py-3.5 px-4 text-right font-medium text-[10px] text-slate-400 uppercase tracking-wider">Pontos</th>
+                                    <th class="py-3.5 px-4 text-right font-medium text-[10px] text-slate-400 uppercase tracking-wider hidden md:table-cell">Data</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leaderboard-body" class="text-sm divide-y divide-slate-800">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="mt-4 flex items-center justify-between flex-wrap gap-3">
+                    <div class="text-xs text-slate-500">
+                        <i class="fa-regular fa-database mr-1.5"></i>
+                        <span id="ranking-count">0</span> registros
+                    </div>
+                    <button onclick="clearLeaderboard()" class="text-xs text-red-400/60 hover:text-red-400 flex items-center gap-x-1 transition-colors">
+                        <i class="fa-regular fa-trash-can fa-sm"></i>
+                        <span>Limpar ranking</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE AJUDA -->
+    <div id="help-modal" onclick="if (event.target.id === 'help-modal') hideHelpModal()" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+        <div onclick="event.stopPropagation()" class="modal bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-7 shadow-2xl">
+            <div class="flex justify-between items-start mb-5">
+                <div>
+                    <h3 class="font-display text-2xl font-bold flex items-center gap-x-2">
+                        <i class="fa-regular fa-circle-question text-indigo-400"></i>
+                        <span>Ajuda Rápida</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Pressione <span class="font-mono bg-slate-800 px-1.5 rounded">ESC</span> ou clique fora para fechar</p>
+                </div>
+                <button onclick="hideHelpModal()" class="text-3xl leading-none text-slate-400 hover:text-white transition-colors">&times;</button>
+            </div>
+            
+            <div class="space-y-4 text-sm">
+                <div class="bg-slate-800/50 p-4 rounded-2xl">
+                    <div class="font-semibold mb-1 flex items-center gap-x-2"><i class="fa-solid fa-bullseye text-indigo-400 w-4"></i> <span>Objetivo</span></div>
+                    <p class="text-slate-300 pl-6 text-xs">Responda o máximo de perguntas corretamente. Cada fase exige um mínimo de acertos para avançar.</p>
+                </div>
+                <div class="bg-slate-800/50 p-4 rounded-2xl">
+                    <div class="font-semibold mb-1 flex items-center gap-x-2"><i class="fa-solid fa-shuffle text-emerald-400 w-4"></i> <span>Perguntas Aleatórias</span></div>
+                    <p class="text-slate-300 pl-6 text-xs">A cada nova partida, as perguntas são <span class="text-white font-medium">embaralhadas</span>, tornando cada jogo único e desafiador!</p>
+                </div>
+                <div class="bg-slate-800/50 p-4 rounded-2xl">
+                    <div class="font-semibold mb-1 flex items-center gap-x-2"><i class="fa-solid fa-keyboard text-violet-400 w-4"></i> <span>Controles</span></div>
+                    <div class="pl-6 grid grid-cols-2 gap-y-1.5 text-xs">
+                        <div><span class="font-mono bg-slate-700 px-1.5 py-0.5 rounded">1</span> → Resposta A</div>
+                        <div><span class="font-mono bg-slate-700 px-1.5 py-0.5 rounded">2</span> → Resposta B</div>
+                        <div><span class="font-mono bg-slate-700 px-1.5 py-0.5 rounded">3</span> → Resposta C</div>
+                        <div><span class="font-mono bg-slate-700 px-1.5 py-0.5 rounded">4</span> → Resposta D</div>
+                    </div>
+                </div>
+                <div class="bg-slate-800/50 p-4 rounded-2xl">
+                    <div class="font-semibold mb-1 flex items-center gap-x-2"><i class="fa-regular fa-clock text-emerald-400 w-4"></i> <span>Temporizador</span></div>
+                    <p class="text-slate-300 pl-6 text-xs">Você tem <span class="font-bold text-white">20 segundos</span> por pergunta. Responda rápido para manter o ritmo!</p>
+                </div>
+                <div class="bg-slate-800/50 p-4 rounded-2xl">
+                    <div class="font-semibold mb-1 flex items-center gap-x-2"><i class="fa-solid fa-users text-amber-400 w-4"></i> <span>Multiplayer</span></div>
+                    <p class="text-slate-300 pl-6 text-xs">No modo local, os jogadores alternam as respostas. Cada um acumula sua própria pontuação.</p>
+                </div>
+            </div>
+            
+            <div class="mt-6 pt-5 border-t border-slate-700 text-xs text-center text-slate-400">
+                💡 Dica: Mantenha uma sequência de acertos para aumentar sua pontuação com bônus!
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== CONFIGURAÇÃO ====================
+        function initTailwind() {
+            document.documentElement.style.setProperty('--accent', '#6366f1');
+        }
+
+        // ==================== PARTÍCULAS ====================
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 30; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                const size = Math.random() * 4 + 2;
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDuration = (Math.random() * 20 + 15) + 's';
+                particle.style.animationDelay = (Math.random() * 20) + 's';
+                particle.style.opacity = Math.random() * 0.3 + 0.1;
+                container.appendChild(particle);
+            }
+        }
+
+        // ==================== CONFETTI ====================
+        function createConfetti() {
+            const container = document.createElement('div');
+            container.className = 'confetti-container';
+            document.body.appendChild(container);
+            
+            const colors = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6', '#f97316'];
+            
+            for (let i = 0; i < 80; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + '%';
+                confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.width = (Math.random() * 8 + 4) + 'px';
+                confetti.style.height = (Math.random() * 8 + 4) + 'px';
+                confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                confetti.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                confetti.style.animationDelay = (Math.random() * 2) + 's';
+                container.appendChild(confetti);
+            }
+            
+            setTimeout(() => {
+                container.remove();
+            }, 5000);
+        }
+
+        // ==================== DADOS DO JOGO ====================
+        const questionsDB = [
+            // ===== FASE 1 - FÁCIL (15 perguntas) =====
+            { level: 1, q: "Quanto é 8 × 7?", opts: ["54", "56", "48", "64"], correct: 1 },
+            { level: 1, q: "Qual é a capital do Brasil?", opts: ["Rio de Janeiro", "Brasília", "São Paulo", "Salvador"], correct: 1 },
+            { level: 1, q: "Quantos lados tem um hexágono?", opts: ["5", "6", "7", "8"], correct: 1 },
+            { level: 1, q: "Qual o resultado de 25 - 9?", opts: ["14", "15", "16", "17"], correct: 2 },
+            { level: 1, q: "O que significa a sigla HTML?", opts: ["HyperText Markup Language", "High Tech Modern Language", "Hyper Transfer Media Link", "Home Tool Management Language"], correct: 0 },
+            { level: 1, q: "Em que continente fica o Egito?", opts: ["Ásia", "Europa", "África", "América"], correct: 2 },
+            { level: 1, q: "Qual destes é um número primo?", opts: ["9", "15", "17", "21"], correct: 2 },
+            { level: 1, q: "Qual é o maior planeta do Sistema Solar?", opts: ["Saturno", "Júpiter", "Urano", "Netuno"], correct: 1 },
+            { level: 1, q: "Quem pintou a Mona Lisa?", opts: ["Michelangelo", "Leonardo da Vinci", "Rafael", "Van Gogh"], correct: 1 },
+            { level: 1, q: "Qual é a moeda oficial dos Estados Unidos?", opts: ["Euro", "Dólar", "Libra", "Iene"], correct: 1 },
+            { level: 1, q: "Quantos ossos tem o corpo humano adulto?", opts: ["186", "206", "226", "246"], correct: 1 },
+            { level: 1, q: "Qual é o país mais populoso do mundo?", opts: ["Índia", "China", "Estados Unidos", "Indonésia"], correct: 0 },
+            { level: 1, q: "Qual o nome do processo de transformação de água em vapor?", opts: ["Condensação", "Evaporação", "Sublimação", "Fusão"], correct: 1 },
+            { level: 1, q: "Em que ano o homem pisou na Lua pela primeira vez?", opts: ["1967", "1968", "1969", "1970"], correct: 2 },
+            { level: 1, q: "Qual é o animal mais rápido do mundo?", opts: ["Leão", "Guepardo", "Falcão-peregrino", "Cavalo"], correct: 2 },
+
+            // ===== FASE 2 - MÉDIA (15 perguntas) =====
+            { level: 2, q: "Qual é o sinônimo mais adequado para a palavra 'efêmero'?", opts: ["Duradouro", "Permanente", "Transitório", "Eterno"], correct: 2 },
+            { level: 2, q: "Qual é a capital da Austrália?", opts: ["Sydney", "Melbourne", "Canberra", "Perth"], correct: 2 },
+            { level: 2, q: "Qual é a raiz quadrada de 144?", opts: ["10", "11", "12", "13"], correct: 2 },
+            { level: 2, q: "Qual rio é considerado o mais longo do mundo?", opts: ["Rio Amazonas", "Rio Nilo", "Rio Yangtzé", "Rio Mississippi"], correct: 0 },
+            { level: 2, q: "Em que camada da atmosfera fica a camada de ozônio?", opts: ["Troposfera", "Estratosfera", "Mesosfera", "Termosfera"], correct: 1 },
+            { level: 2, q: "Qual é o plural correto de 'cidadão'?", opts: ["Cidadões", "Cidadãos", "Cidadães", "Cidadãos"], correct: 1 },
+            { level: 2, q: "Qual elemento químico tem o símbolo 'Fe'?", opts: ["Ferro", "Fósforo", "Flúor", "Frâncio"], correct: 0 },
+            { level: 2, q: "Quem escreveu 'Dom Casmurro'?", opts: ["Machado de Assis", "José de Alencar", "Carlos Drummond", "Graciliano Ramos"], correct: 0 },
+            { level: 2, q: "Qual país tem o formato de uma bota?", opts: ["Espanha", "Portugal", "Itália", "Grécia"], correct: 2 },
+            { level: 2, q: "Qual é a fórmula da água?", opts: ["H₂O", "CO₂", "NaCl", "H₂O₂"], correct: 0 },
+            { level: 2, q: "Em que ano a Segunda Guerra Mundial terminou?", opts: ["1943", "1944", "1945", "1946"], correct: 2 },
+            { level: 2, q: "Qual é o maior deserto do mundo?", opts: ["Deserto do Saara", "Deserto da Arábia", "Deserto de Gobi", "Deserto da Antártida"], correct: 3 },
+            { level: 2, q: "Quem é conhecido como o 'Pai da Aviação'?", opts: ["Santos Dumont", "Wright", "Blériot", "Lindbergh"], correct: 0 },
+            { level: 2, q: "Qual é o menor país do mundo?", opts: ["Mônaco", "Vaticano", "San Marino", "Liechtenstein"], correct: 1 },
+            { level: 2, q: "Qual é o ponto mais alto da Terra?", opts: ["K2", "Monte Everest", "Annapurna", "Makalu"], correct: 1 },
+
+            // ===== FASE 3 - DIFÍCIL (15 perguntas) =====
+            { level: 3, q: "Em que ano o Brasil proclamou sua independência?", opts: ["1808", "1822", "1889", "1824"], correct: 1 },
+            { level: 3, q: "Qual é a fórmula química do ácido sulfúrico?", opts: ["H₂SO₄", "H₂SO₃", "HCl", "HNO₃"], correct: 0 },
+            { level: 3, q: "Quem foi o primeiro presidente do Brasil após a Proclamação da República?", opts: ["Dom Pedro II", "Deodoro da Fonseca", "Getúlio Vargas", "Juscelino Kubitschek"], correct: 1 },
+            { level: 3, q: "Qual é o valor de π (pi) aproximado até a terceira casa decimal?", opts: ["3,141", "3,142", "3,140", "3,143"], correct: 0 },
+            { level: 3, q: "Qual cientista formulou a teoria da relatividade?", opts: ["Isaac Newton", "Albert Einstein", "Galileu Galilei", "Stephen Hawking"], correct: 1 },
+            { level: 3, q: "Qual é o símbolo do elemento Ouro na Tabela Periódica?", opts: ["Ag", "Au", "Go", "Or"], correct: 1 },
+            { level: 3, q: "Em que país ocorreu a Revolução Francesa?", opts: ["Inglaterra", "França", "Alemanha", "Itália"], correct: 1 },
+            { level: 3, q: "Qual é a velocidade da luz em km/s?", opts: ["299.792", "300.000", "299.000", "300.792"], correct: 0 },
+            { level: 3, q: "Quem pintou 'A Noite Estrelada'?", opts: ["Van Gogh", "Picasso", "Monet", "Da Vinci"], correct: 0 },
+            { level: 3, q: "Qual é o maior osso do corpo humano?", opts: ["Fêmur", "Tíbia", "Úmero", "Rádio"], correct: 0 },
+            { level: 3, q: "Em que ano a União Soviética foi dissolvida?", opts: ["1989", "1990", "1991", "1992"], correct: 2 },
+            { level: 3, q: "Qual é o elemento químico mais abundante no Universo?", opts: ["Oxigênio", "Hidrogênio", "Carbono", "Hélio"], correct: 1 },
+            { level: 3, q: "Qual é o animal com a maior expectativa de vida?", opts: ["Elefante", "Baleia", "Tartaruga", "Papagaio"], correct: 2 },
+            { level: 3, q: "Em que ano a Ópera de Sydney foi inaugurada?", opts: ["1963", "1973", "1983", "1993"], correct: 1 },
+            { level: 3, q: "Qual é a língua mais falada no mundo em número de nativos?", opts: ["Chinês Mandarim", "Espanhol", "Inglês", "Hindi"], correct: 0 }
+        ];
+
+        // ==================== FUNÇÃO DE EMBARALHAMENTO ====================
+        function shuffleArray(array) {
+            const shuffled = [...array];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        function getShuffledQuestions(level) {
+            const levelQuestions = questionsDB.filter(q => q.level === level);
+            return shuffleArray(levelQuestions);
+        }
+
+        // ==================== VARIÁVEIS DE ESTADO ====================
+        let gameState = {
+            mode: 'single',
+            players: [],
+            currentLevel: 1,
+            currentQuestionIndex: 0,
+            questionsInLevel: [],
+            correctCount: 0,
+            totalCorrect: 0,
+            totalAnswered: 0,
+            streak: 0,
+            timer: null,
+            timeLeft: 20,
+            isAnswering: false,
+            currentPlayerIndex: 0,
+            maxTime: 20,
+            totalQuestionsInLevel: 7
+        };
+
+        let currentAnswers = [];
+
+        // ==================== TOAST SYSTEM ====================
+        function showToast(message, type = 'info', duration = 3000) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            const icons = {
+                success: 'fa-regular fa-circle-check text-emerald-400',
+                error: 'fa-regular fa-circle-xmark text-red-400',
+                warning: 'fa-regular fa-triangle-exclamation text-amber-400',
+                info: 'fa-regular fa-circle-info text-indigo-400'
+            };
+            
+            toast.innerHTML = `
+                <i class="${icons[type] || icons.info} text-xl"></i>
+                <span class="flex-1 text-sm">${message}</span>
+                <button onclick="this.parentElement.remove()" class="text-slate-500 hover:text-white transition-colors">
+                    <i class="fa-solid fa-times text-xs"></i>
+                </button>
+            `;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.add('exit');
+                setTimeout(() => toast.remove(), 400);
+            }, duration);
+        }
+
+        // ==================== FUNÇÕES UTILITÁRIAS ====================
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            const screen = document.getElementById(screenId);
+            if (screen) screen.classList.remove('hidden');
+        }
+
+        // ==================== TECLADO GLOBAL ====================
+        function setupKeyboardControls() {
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'F1' || e.key === 'f1') {
+                    e.preventDefault();
+                    const helpModal = document.getElementById('help-modal');
+                    if (!helpModal.classList.contains('hidden')) {
+                        hideHelpModal();
+                    } else {
+                        showHelpModal();
+                    }
+                    return;
+                }
+
+                if (document.getElementById('game-screen').classList.contains('hidden')) return;
+
+                const key = e.key;
+                if (['1', '2', '3', '4'].includes(key) && !gameState.isAnswering) {
+                    const index = parseInt(key) - 1;
+                    if (currentAnswers[index] && !currentAnswers[index].disabled) {
+                        selectAnswer(index);
+                    }
+                }
+
+                if (e.key === 'Escape') {
+                    const helpModal = document.getElementById('help-modal');
+                    if (!helpModal.classList.contains('hidden')) {
+                        hideHelpModal();
+                    }
+                }
+            });
+        }
+
+        function showHelpModal() {
+            const modal = document.getElementById('help-modal');
+            modal.style.display = 'flex';
+            modal.classList.remove('hidden');
+        }
+
+        function hideHelpModal() {
+            const modal = document.getElementById('help-modal');
+            modal.style.display = 'none';
+            modal.classList.add('hidden');
+        }
+
+        // ==================== MENU E NAVEGAÇÃO ====================
+        function showMenu() {
+            showScreen('menu-screen');
+            updatePlayerCount();
+            updateTotalQuestions();
+        }
+
+        function showTutorial() {
+            showScreen('tutorial-screen');
+        }
+
+        function updateTotalQuestions() {
+            document.getElementById('total-questions-display').textContent = questionsDB.length;
+        }
+
+        function updatePlayerCount() {
+            const leaderboard = JSON.parse(localStorage.getItem('leaderboard') || '[]');
+            const uniquePlayers = new Set(leaderboard.map(e => e.name.toLowerCase()));
+            document.getElementById('total-players-display').textContent = `${uniquePlayers.size} jogadores ativos`;
+        }
+
+        function startLogin(mode) {
+            gameState.mode = mode;
+            
+            const loginScreen = document.getElementById('login-screen');
+            const singleForm = document.getElementById('single-login-form');
+            const multiForm = document.getElementById('multi-login-form');
+            const badge = document.getElementById('login-mode-badge');
+            const title = document.getElementById('login-title');
+            const subtitle = document.getElementById('login-subtitle');
+            const btnText = document.getElementById('start-btn-text');
+
+            showScreen('login-screen');
+
+            if (mode === 'single') {
+                singleForm.classList.remove('hidden');
+                multiForm.classList.add('hidden');
+                badge.innerHTML = `<span class="px-3 py-1 text-emerald-400 bg-emerald-900/50 rounded-full text-xs font-bold border border-emerald-500/30">SOLO</span>`;
+                title.textContent = 'Modo Solo';
+                subtitle.textContent = 'Digite seu nome e comece sua jornada';
+                btnText.textContent = 'Iniciar Jornada';
+            } else {
+                singleForm.classList.add('hidden');
+                multiForm.classList.remove('hidden');
+                badge.innerHTML = `<span class="px-3 py-1 text-violet-400 bg-violet-900/50 rounded-full text-xs font-bold border border-violet-500/30">MULTIPLAYER</span>`;
+                title.textContent = 'Modo Multiplayer';
+                subtitle.textContent = 'Dois jogadores alternam as respostas';
+                btnText.textContent = 'Começar Desafio';
+            }
+        }
+
+        function startGameFromLogin() {
+            const mode = gameState.mode;
+            
+            if (mode === 'single') {
+                const name = document.getElementById('player1-name').value.trim() || 'Jogador';
+                gameState.players = [{ name: name.slice(0, 20), score: 0 }];
+            } else {
+                const name1 = document.getElementById('player1-multi-name').value.trim() || 'Jogador 1';
+                const name2 = document.getElementById('player2-multi-name').value.trim() || 'Jogador 2';
+                gameState.players = [
+                    { name: name1.slice(0, 20), score: 0 },
+                    { name: name2.slice(0, 20), score: 0 }
+                ];
+            }
+
+            resetGameState();
+            showScreen('game-screen');
+            startLevel(1);
+            
+            showToast('🔄 Perguntas embaralhadas! Cada jogo é único.', 'info', 2500);
+        }
+
+        function resetGameState() {
+            gameState.currentLevel = 1;
+            gameState.currentQuestionIndex = 0;
+            gameState.correctCount = 0;
+            gameState.totalCorrect = 0;
+            gameState.totalAnswered = 0;
+            gameState.streak = 0;
+            gameState.currentPlayerIndex = 0;
+            gameState.isAnswering = false;
+            gameState.players.forEach(p => p.score = 0);
+            gameState.totalQuestionsInLevel = 7;
+        }
+
+        // ==================== LÓGICA DO JOGO ====================
+        function startLevel(level) {
+            gameState.currentLevel = level;
+            gameState.currentQuestionIndex = 0;
+            gameState.correctCount = 0;
+            
+            const allLevelQuestions = getShuffledQuestions(level);
+            gameState.questionsInLevel = allLevelQuestions.slice(0, 7);
+            
+            if (gameState.questionsInLevel.length < 7) {
+                gameState.questionsInLevel = allLevelQuestions;
+            }
+            
+            gameState.totalQuestionsInLevel = gameState.questionsInLevel.length;
+            
+            updateGameHeader();
+            showObjectiveToast(level);
+            
+            setTimeout(() => {
+                loadNextQuestion();
+            }, 800);
+            
+            showToast(`📚 Fase ${level} - ${gameState.questionsInLevel.length} perguntas embaralhadas`, 'info', 2000);
+        }
+
+        function showObjectiveToast(level) {
+            const minCorrect = level === 3 ? 4 : 5;
+            const totalQ = gameState.questionsInLevel.length;
+            const objText = document.getElementById('objective-text');
+            objText.textContent = `🎯 Meta: ${minCorrect}/${totalQ} acertos`;
+            objText.classList.remove('hidden');
+            
+            setTimeout(() => {
+                objText.classList.add('hidden');
+            }, 4000);
+        }
+
+        function updateGameHeader() {
+            document.getElementById('current-level-text').innerHTML = 
+                `FASE <span class="font-mono">${gameState.currentLevel}</span>/3`;
+            
+            const totalQ = gameState.questionsInLevel.length;
+            document.getElementById('q-total').textContent = totalQ;
+            
+            const isMulti = gameState.mode === 'multi';
+            
+            document.getElementById('scores-multi').classList.toggle('hidden', !isMulti);
+            document.getElementById('scores-single').classList.toggle('hidden', isMulti);
+            document.getElementById('turn-indicator').classList.toggle('hidden', !isMulti);
+            document.getElementById('streak-display').classList.toggle('hidden', isMulti);
+            
+            if (isMulti && gameState.players.length === 2) {
+                document.getElementById('p1-name-display').textContent = gameState.players[0].name;
+                document.getElementById('p2-name-display').textContent = gameState.players[1].name;
+                updateMultiScores();
+            } else if (!isMulti && gameState.players.length > 0) {
+                document.getElementById('single-name-display').textContent = gameState.players[0].name;
+                updateSingleScore();
+            }
+            
+            updateTurnIndicator();
+            updateStreakDisplay();
+        }
+
+        function updateMultiScores() {
+            if (gameState.players.length < 2) return;
+            document.getElementById('p1-score-display').textContent = gameState.players[0].score;
+            document.getElementById('p2-score-display').textContent = gameState.players[1].score;
+        }
+
+        function updateSingleScore() {
+            if (gameState.players.length === 0) return;
+            document.getElementById('single-score-display').textContent = gameState.players[0].score;
+        }
+
+        function updateTurnIndicator() {
+            const indicator = document.getElementById('turn-indicator');
+            const badge = document.getElementById('turn-player-badge');
+            
+            if (gameState.mode !== 'multi' || gameState.players.length < 2) {
+                indicator.classList.add('hidden');
+                return;
+            }
+            
+            indicator.classList.remove('hidden');
+            
+            const currentP = gameState.players[gameState.currentPlayerIndex];
+            const color = gameState.currentPlayerIndex === 0 ? 'emerald' : 'violet';
+            
+            badge.innerHTML = `
+                <span class="font-bold">${currentP.name}</span>
+            `;
+            badge.style.backgroundColor = gameState.currentPlayerIndex === 0 ? 'rgba(16,185,129,0.15)' : 'rgba(139,92,246,0.15)';
+            badge.style.color = gameState.currentPlayerIndex === 0 ? '#4ade80' : '#c084fc';
+            badge.style.border = `1px solid ${gameState.currentPlayerIndex === 0 ? 'rgba(16,185,129,0.3)' : 'rgba(139,92,246,0.3)'}`;
+        }
+
+        function updateStreakDisplay() {
+            const display = document.getElementById('streak-display');
+            const count = document.getElementById('streak-count');
+            
+            if (gameState.mode === 'multi') {
+                display.classList.add('hidden');
+                return;
+            }
+            
+            display.classList.remove('hidden');
+            count.textContent = gameState.streak;
+            
+            if (gameState.streak >= 3) {
+                count.className = 'streak-counter text-2xl';
+            } else {
+                count.className = 'streak-counter text-lg';
+            }
+        }
+
+        function updateQuestionProgress() {
+            const idx = gameState.currentQuestionIndex + 1;
+            document.getElementById('q-index').textContent = idx;
+        }
+
+        function loadNextQuestion() {
+            if (gameState.currentQuestionIndex >= gameState.questionsInLevel.length) {
+                endLevel();
+                return;
+            }
+            
+            gameState.isAnswering = false;
+            clearInterval(gameState.timer);
+            
+            const q = gameState.questionsInLevel[gameState.currentQuestionIndex];
+            
+            document.getElementById('question-text').innerHTML = q.q;
+            updateQuestionProgress();
+            
+            const container = document.getElementById('answers-container');
+            container.innerHTML = '';
+            currentAnswers = [];
+            
+            q.opts.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = `answer-btn w-full text-left px-5 py-4 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 hover:border-indigo-500 rounded-2xl flex items-center gap-x-4 group transition-all`;
+                
+                btn.innerHTML = `
+                    <div class="flex-shrink-0 w-9 h-9 rounded-xl border border-slate-600 flex items-center justify-center font-mono text-sm font-bold text-slate-400 group-hover:border-indigo-400 group-hover:text-indigo-400 transition-colors">
+                        ${index + 1}
+                    </div>
+                    <div class="flex-1 text-base md:text-lg">${opt}</div>
+                `;
+                
+                btn.onclick = () => selectAnswer(index);
+                container.appendChild(btn);
+                currentAnswers.push(btn);
+            });
+            
+            startTimer();
+            
+            if (gameState.mode === 'multi') {
+                updateTurnIndicator();
+            }
+            
+            container.style.animation = 'fadeIn 0.3s ease';
+        }
+
+        function startTimer() {
+            gameState.timeLeft = gameState.maxTime;
+            const timerText = document.getElementById('timer-text');
+            const timerBar = document.getElementById('timer-bar');
+            
+            timerText.textContent = gameState.timeLeft;
+            timerBar.style.width = '100%';
+            timerText.style.color = 'white';
+            
+            clearInterval(gameState.timer);
+            
+            gameState.timer = setInterval(() => {
+                gameState.timeLeft--;
+                timerText.textContent = gameState.timeLeft;
+                
+                const percent = (gameState.timeLeft / gameState.maxTime) * 100;
+                timerBar.style.width = `${percent}%`;
+                
+                if (gameState.timeLeft <= 5) {
+                    timerText.style.color = '#f87171';
+                    timerBar.style.background = 'linear-gradient(90deg, #ef4444, #dc2626)';
+                } else {
+                    timerText.style.color = 'white';
+                    timerBar.style.background = 'linear-gradient(90deg, #6366f1, #a855f7, #ec4899)';
+                    timerBar.style.backgroundSize = '300% 100%';
+                }
+                
+                if (gameState.timeLeft <= 0) {
+                    clearInterval(gameState.timer);
+                    timeOut();
+                }
+            }, 1000);
+        }
+
+        function timeOut() {
+            if (gameState.isAnswering) return;
+            gameState.isAnswering = true;
+            
+            const q = gameState.questionsInLevel[gameState.currentQuestionIndex];
+            
+            currentAnswers.forEach((btn, idx) => {
+                btn.disabled = true;
+                btn.classList.add('disabled');
+                if (idx === q.correct) {
+                    btn.classList.add('correct');
+                } else {
+                    btn.classList.add('wrong', 'opacity-50');
+                }
+            });
+            
+            showToast(`⏰ Tempo esgotado! A resposta era: ${q.opts[q.correct]}`, 'warning');
+            
+            gameState.streak = 0;
+            updateStreakDisplay();
+            
+            setTimeout(() => {
+                nextQuestion();
+            }, 1800);
+        }
+
+        function selectAnswer(selectedIndex) {
+            if (gameState.isAnswering) return;
+            gameState.isAnswering = true;
+            clearInterval(gameState.timer);
+            
+            const q = gameState.questionsInLevel[gameState.currentQuestionIndex];
+            const isCorrect = selectedIndex === q.correct;
+            
+            currentAnswers.forEach(btn => {
+                btn.disabled = true;
+                btn.classList.add('disabled');
+            });
+            
+            currentAnswers.forEach((btn, idx) => {
+                if (idx === q.correct) {
+                    btn.classList.add('correct');
+                } else if (idx === selectedIndex) {
+                    btn.classList.add('wrong');
+                } else {
+                    btn.style.opacity = '0.4';
+                }
+            });
+            
+            const points = isCorrect ? 100 + (gameState.streak * 10) : 0;
+            
+            if (gameState.mode === 'multi') {
+                const player = gameState.players[gameState.currentPlayerIndex];
+                player.score += points;
+                updateMultiScores();
+            } else {
+                gameState.players[0].score += points;
+                updateSingleScore();
+            }
+            
+            if (isCorrect) {
+                gameState.correctCount++;
+                gameState.totalCorrect++;
+                gameState.streak++;
+                showToast(`✅ Correto! +${points} pontos ${gameState.streak > 1 ? `(🔥 streak ${gameState.streak})` : ''}`, 'success', 2000);
+            } else {
+                gameState.streak = 0;
+                showToast(`❌ Incorreto. A resposta certa era: ${q.opts[q.correct]}`, 'error', 2500);
+            }
+            gameState.totalAnswered++;
+            
+            updateStreakDisplay();
+            
+            setTimeout(() => {
+                nextQuestion();
+            }, isCorrect ? 1200 : 2000);
+        }
+
+        function nextQuestion() {
+            gameState.currentQuestionIndex++;
+            gameState.isAnswering = false;
+            
+            if (gameState.mode === 'multi') {
+                gameState.currentPlayerIndex = (gameState.currentPlayerIndex + 1) % 2;
+            }
+            
+            loadNextQuestion();
+        }
+
+        function endLevel() {
+            clearInterval(gameState.timer);
+            
+            const minCorrect = gameState.currentLevel === 3 ? 4 : 5;
+            const passed = gameState.correctCount >= minCorrect;
+            const totalQ = gameState.questionsInLevel.length;
+            
+            showLevelResult(passed, gameState.correctCount, totalQ, minCorrect);
+        }
+
+        function showLevelResult(passed, correct, total, minRequired) {
+            showScreen('level-result-screen');
+            
+            const iconContainer = document.getElementById('level-result-icon');
+            const titleEl = document.getElementById('level-result-title');
+            const subtitleEl = document.getElementById('level-result-subtitle');
+            const correctEl = document.getElementById('level-correct');
+            const progressBar = document.getElementById('level-progress-bar');
+            const correctText = document.getElementById('level-correct-text');
+            const objText = document.getElementById('level-objective-text');
+            const retryBtn = document.getElementById('retry-btn');
+            const continueBtn = document.getElementById('continue-btn');
+            const continueText = document.getElementById('continue-btn-text');
+            
+            const percent = Math.round((correct / total) * 100);
+            
+            correctEl.textContent = `${correct}/${total}`;
+            progressBar.style.width = `${percent}%`;
+            correctText.textContent = `${correct} corretas`;
+            objText.textContent = `Meta: ${minRequired}`;
+            
+            if (passed) {
+                iconContainer.innerHTML = `<i class="fa-regular fa-circle-check text-7xl text-emerald-400"></i>`;
+                titleEl.textContent = '✨ Fase Concluída!';
+                titleEl.style.color = '#4ade80';
+                subtitleEl.textContent = 'Excelente trabalho! Você avançou.';
+                subtitleEl.style.color = '#6ee7b7';
+                progressBar.style.background = 'linear-gradient(to right, #10b981, #34d399)';
+                retryBtn.style.display = 'none';
+                continueBtn.style.display = 'flex';
+                continueText.textContent = gameState.currentLevel < 3 ? 'Próxima fase →' : '🏆 Ver resultados';
+            } else {
+                iconContainer.innerHTML = `<i class="fa-regular fa-circle-xmark text-7xl text-red-400"></i>`;
+                titleEl.textContent = '😅 Não passou desta vez';
+                titleEl.style.color = '#f87171';
+                subtitleEl.textContent = `Você precisa de pelo menos ${minRequired} acertos.`;
+                subtitleEl.style.color = '#fca5a5';
+                progressBar.style.background = 'linear-gradient(to right, #ef4444, #f87171)';
+                retryBtn.style.display = 'flex';
+                continueBtn.style.display = 'none';
+            }
+            
+            const resultCard = document.querySelector('#level-result-screen .bg-slate-900');
+            resultCard.style.animation = 'modalPop 0.5s ease';
+        }
+
+        function retryLevel() {
+            showScreen('game-screen');
+            startLevel(gameState.currentLevel);
+            showToast('🔄 Tentando novamente com perguntas embaralhadas!', 'info', 2000);
+        }
+
+        function nextLevelOrFinish() {
+            if (gameState.currentLevel < 3) {
+                const next = gameState.currentLevel + 1;
+                showScreen('game-screen');
+                startLevel(next);
+            } else {
+                showFinalScreen();
+            }
+        }
+
+        function showFinalScreen() {
+            showScreen('final-screen');
+            
+            const isMulti = gameState.mode === 'multi';
+            const singleDiv = document.getElementById('final-single');
+            const multiDiv = document.getElementById('final-multi');
+            
+            singleDiv.classList.toggle('hidden', isMulti);
+            multiDiv.classList.toggle('hidden', !isMulti);
+            
+            if (!isMulti && gameState.players.length > 0) {
+                const p = gameState.players[0];
+                const accuracy = gameState.totalAnswered > 0 ? 
+                    Math.round((gameState.totalCorrect / gameState.totalAnswered) * 100) : 0;
+                
+                document.getElementById('final-score-single').textContent = p.score;
+                document.getElementById('final-accuracy-single').innerHTML = 
+                    `<i class="fa-regular fa-bullseye mr-1"></i> ${accuracy}% de precisão`;
+                document.getElementById('final-levels-single').textContent = '3/3';
+                document.getElementById('final-correct-single').textContent = gameState.totalCorrect;
+                document.getElementById('final-accuracy2-single').textContent = `${accuracy}%`;
+                
+                if (p.score > 0) {
+                    showToast(`🏆 Parabéns ${p.name}! Você marcou ${p.score} pontos!`, 'success', 4000);
+                    createConfetti();
+                }
+            } else if (isMulti && gameState.players.length === 2) {
+                const p1 = gameState.players[0];
+                const p2 = gameState.players[1];
+                
+                document.getElementById('final-p1-name').textContent = p1.name;
+                document.getElementById('final-p1-score').textContent = p1.score;
+                document.getElementById('final-p2-name').textContent = p2.name;
+                document.getElementById('final-p2-score').textContent = p2.score;
+                
+                const winnerDiv = document.getElementById('winner-announcement');
+                if (p1.score > p2.score) {
+                    winnerDiv.innerHTML = `<i class="fa-solid fa-crown text-amber-400 mr-2"></i> <span class="text-emerald-400 font-bold">${p1.name}</span> venceu!`;
+                    winnerDiv.style.border = '1px solid rgba(16,185,129,0.3)';
+                    showToast(`🏆 ${p1.name} venceu o multiplayer!`, 'success', 4000);
+                    createConfetti();
+                } else if (p2.score > p1.score) {
+                    winnerDiv.innerHTML = `<i class="fa-solid fa-crown text-amber-400 mr-2"></i> <span class="text-violet-400 font-bold">${p2.name}</span> venceu!`;
+                    winnerDiv.style.border = '1px solid rgba(139,92,246,0.3)';
+                    showToast(`🏆 ${p2.name} venceu o multiplayer!`, 'success', 4000);
+                    createConfetti();
+                } else {
+                    winnerDiv.innerHTML = `<i class="fa-regular fa-handshake text-amber-400 mr-2"></i> Empate! Incrível partida.`;
+                    winnerDiv.style.border = '1px solid rgba(245,158,11,0.3)';
+                    showToast(`🤝 Empate! Vocês são muito bons!`, 'warning', 4000);
+                }
+            }
+        }
+
+        // ==================== RANKING ====================
+        function saveToLeaderboardAndShow() {
+            const isMulti = gameState.mode === 'multi';
+            
+            if (!isMulti && gameState.players.length > 0) {
+                const p = gameState.players[0];
+                if (p.score > 0) {
+                    saveScore(p.name, p.score, 'single');
+                    showToast(`💾 Pontuação de ${p.name} salva no ranking!`, 'success');
+                }
+            } else if (isMulti && gameState.players.length === 2) {
+                if (gameState.players[0].score > 0) {
+                    saveScore(gameState.players[0].name, gameState.players[0].score, 'multi');
+                }
+                if (gameState.players[1].score > 0) {
+                    saveScore(gameState.players[1].name, gameState.players[1].score, 'multi');
+                }
+                showToast('💾 Pontuações salvas no ranking!', 'success');
+            }
+            
+            showLeaderboard();
+        }
+
+        function saveScore(name, score, mode) {
+            if (!name || score <= 0) return;
+            
+            let leaderboard = JSON.parse(localStorage.getItem('leaderboard') || '[]');
+            
+            const existingIndex = leaderboard.findIndex(entry => 
+                entry.name.toLowerCase() === name.toLowerCase() && entry.mode === mode
+            );
+            
+            const entry = {
+                name: name,
+                score: score,
+                mode: mode,
+                date: new Date().toISOString(),
+                levels: gameState.currentLevel
+            };
+            
+            if (existingIndex !== -1) {
+                if (score > leaderboard[existingIndex].score) {
+                    leaderboard[existingIndex] = entry;
+                }
+            } else {
+                leaderboard.push(entry);
+            }
+            
+            leaderboard.sort((a, b) => b.score - a.score);
+            if (leaderboard.length > 50) leaderboard = leaderboard.slice(0, 50);
+            
+            localStorage.setItem('leaderboard', JSON.stringify(leaderboard));
+            updatePlayerCount();
+        }
+
+        function showLeaderboard() {
+            showScreen('leaderboard-screen');
+            
+            const tbody = document.getElementById('leaderboard-body');
+            tbody.innerHTML = '';
+            
+            let leaderboard = JSON.parse(localStorage.getItem('leaderboard') || '[]');
+            
+            document.getElementById('ranking-count').textContent = leaderboard.length;
+            
+            if (leaderboard.length === 0) {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td colspan="5" class="py-16 text-center text-slate-400">
+                        <i class="fa-regular fa-trophy text-5xl mb-4 opacity-30"></i><br>
+                        <span class="text-lg">Nenhuma pontuação registrada</span><br>
+                        <span class="text-xs">Jogue uma partida para aparecer aqui!</span>
+                    </td>
+                `;
+                tbody.appendChild(row);
+                return;
+            }
+            
+            leaderboard.forEach((entry, index) => {
+                const row = document.createElement('tr');
+                const isTop3 = index < 3;
+                row.className = `leaderboard-row ${isTop3 ? 'bg-slate-800/50' : ''}`;
+                
+                const date = new Date(entry.date).toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit', year:'2-digit'});
+                const modeLabel = entry.mode === 'multi' ? 
+                    '<span class="px-2.5 py-px text-[10px] font-bold bg-violet-900/60 text-violet-300 rounded-full">MULTI</span>' : 
+                    '<span class="px-2.5 py-px text-[10px] font-bold bg-emerald-900/60 text-emerald-300 rounded-full">SOLO</span>';
+                
+                const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`;
+                
+                row.innerHTML = `
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-400">${medal}</td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-semibold">${entry.name}</div>
+                    </td>
+                    <td class="py-3.5 px-4 text-center hidden sm:table-cell">${modeLabel}</td>
+                    <td class="py-3.5 px-4 text-right">
+                        <span class="font-mono font-bold text-xl ${isTop3 ? 'text-amber-400' : 'text-white'}">${entry.score}</span>
+                    </td>
+                    <td class="py-3.5 px-4 text-right hidden md:table-cell text-xs text-slate-400 font-mono">${date}</td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+
+        function clearLeaderboard() {
+            if (confirm('⚠️ Tem certeza que deseja limpar todo o ranking local?')) {
+                localStorage.removeItem('leaderboard');
+                updatePlayerCount();
+                showLeaderboard();
+                showToast('🗑️ Ranking limpo com sucesso!', 'warning');
+            }
+        }
+
+        function resetAllData() {
+            if (confirm('⚠️ Isso vai resetar todos os dados do jogo. Continuar?')) {
+                localStorage.removeItem('leaderboard');
+                updatePlayerCount();
+                showToast('🔄 Todos os dados foram resetados!', 'info');
+            }
+        }
+
+        function quitGame() {
+            if (confirm('Tem certeza que deseja sair do jogo atual?')) {
+                clearInterval(gameState.timer);
+                showMenu();
+                showToast('👋 Jogo encerrado. Volte sempre!', 'info', 2000);
+            }
+        }
+
+        function restartGame() {
+            const oldPlayers = JSON.parse(JSON.stringify(gameState.players));
+            const oldMode = gameState.mode;
+            
+            resetGameState();
+            gameState.players = oldPlayers;
+            gameState.mode = oldMode;
+            
+            showScreen('game-screen');
+            startLevel(1);
+            showToast('🔄 Nova partida com perguntas embaralhadas!', 'info', 2000);
+        }
+
+        // ==================== INICIALIZAÇÃO ====================
+        function initGame() {
+            initTailwind();
+            setupKeyboardControls();
+            createParticles();
+            showScreen('menu-screen');
+            updatePlayerCount();
+            updateTotalQuestions();
+            
+            console.log(`🎮 Desafio das Fases v2.0 - ${questionsDB.length} perguntas disponíveis`);
+            console.log('🔄 Perguntas embaralhadas a cada partida!');
+            console.log('📊 Dados salvos no localStorage');
+        }
+
+        window.onload = function() {
+            initGame();
+        };
+
+        window.DEBUG = {
+            resetLeaderboard: () => { localStorage.removeItem('leaderboard'); location.reload(); },
+            showState: () => console.log(gameState),
+            allQuestions: questionsDB,
+            shuffle: shuffleArray
+        };
+    </script>
+</body>
+</html>
